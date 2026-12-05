@@ -1,0 +1,666 @@
+{
+    "name": "Parser API KI+: Credit note",
+    "active": false,
+    "nodes": [
+        {
+            "parameters": {
+                "authentication": "n8nUserAuth",
+                "requireExecuteAccess": true,
+                "formTitle": "Credit note",
+                "formDescription": "Upload one file to try this workflow. The result appears in the n8n execution.",
+                "formFields": {
+                    "values": [
+                        {
+                            "fieldLabel": "File",
+                            "fieldName": "data",
+                            "fieldType": "file",
+                            "requiredField": true,
+                            "multipleFiles": false,
+                            "acceptFileTypes": ".pdf,.xml,.edi,.jpg,.jpeg,.png,.webp,.tif,.tiff,.heic,.docx,.odt,.txt"
+                        }
+                    ]
+                },
+                "responseMode": "onReceived",
+                "options": {
+                    "buttonLabel": "Read file",
+                    "respondWithOptions": {
+                        "values": {
+                            "respondWith": "text",
+                            "formSubmittedText": "File received. Open the execution in n8n to see the result."
+                        }
+                    }
+                }
+            },
+            "id": "89cf4d5e57b9da37",
+            "name": "Upload a file",
+            "type": "n8n-nodes-base.formTrigger",
+            "typeVersion": 2.6,
+            "position": [
+                0,
+                -200
+            ],
+            "executeOnce": false,
+            "notes": "Test entry of this template. One file per submit, stored in the binary field `data`. It asks for an n8n login, so only people who may run this workflow can open it. Use it to try the template, then delete it and connect your real trigger (Gmail, Drive, webhook) to \"Read credit note\". A live key spends credits on every submit; practise with `Bearer pak_test_X0001`.",
+            "notesInFlow": true,
+            "webhookId": "281e30ceb730a7eb"
+        },
+        {
+            "parameters": {
+                "content": "## Parser API KI+: Credit note\n\n**Credential.** Create a Header Auth credential. Name: `Authorization`. Value: `Bearer ` and your API key in the same field, with one space after Bearer. To practise, use the public test key: `Bearer pak_test_X0001`.\n\n**Try one file.** Open **Upload a file** and start the test. The form takes one file and places it in the binary field `data`. It asks for an n8n login, and only people who may run this workflow can open it. Remove the form once your real source is connected, then activate the workflow. A live key spends credits on every submit.\n\n**Connect a source.** Add your own trigger (Gmail, Drive, a webhook) and connect it to **Read credit note**. Each attachment must arrive in the binary field `data`. Then delete **Upload a file**. The workflow needs exactly one trigger; it has only this form until you add yours.\n\n**The six branches.** **Branch on the result** sends each file to exactly one output:\n- `ok`: confident — map your target fields from `$json.body.*` (and use **Split Out** on `body.lines` / `body.transactions` for per-row processing).\n- `human`: read, but uncertain (confidence under 0.8 or a review warning); `review_reason` says why, and `$json.body.*` has all extracted fields.\n- `credits`: 402, balance too low (`credits_needed`, `credits_available`, `topup_url`); nothing was billed.\n- `unusable`: 422/415/413, unusable or wrong endpoint; when `detected_type` is set, `forward_to_endpoint` holds the target URL.\n- `wait`: 409/429/transient 5xx; the Wait node retries automatically up to 3 times.\n- `other`: 401, `idempotency_key_conflict`, `upload_missing`, header errors, or a 5xx after three retries (`solution` explains the fix).\n\n**Several files:**\n- Each file is its own call: 10 attachments are 10 calls. Aggregate (Aggregate, Item Lists) only **after** the parse, never before.\n- Leave Execute Once **off** on every node. Otherwise n8n keeps the first file and drops the rest.\n- Each file gets its own idempotency key (`n8n-` plus the execution id and the item index, padded to at least 8 characters). A retry of the same run is not billed twice.\n\n**Also:**\n- The response always has the same shape (`creditnote.v1`) inside `$json.body`.\n- The timeout is 280 seconds, so long scans can finish.\n- Do not set the header `X-Parser-Force`. It forces a new, billable read instead of the stored response.\n- On self-hosted n8n, parse at most 5 files at a time (SplitInBatches) and set `NODE_OPTIONS=--max-old-space-size=4096` in Docker.\n- **Automatic retry (409, 429, 5xx):** The node **Wait briefly, then try again** pauses as long as Retry-After says (default 2s) and automatically resends the file up to 3 times with the same idempotency key.\n- To read the balance (GET /api/v1/account), do not put that call on Execute Once in the same run as the files.",
+                "width": 460,
+                "height": 720
+            },
+            "id": "0ba9956de29e12a3",
+            "name": "How this template works",
+            "type": "n8n-nodes-base.stickyNote",
+            "typeVersion": 1,
+            "position": [
+                0,
+                220
+            ]
+        },
+        {
+            "parameters": {
+                "method": "POST",
+                "url": "https://parser-api.micro-ki.de/api/v1/credit-note",
+                "authentication": "genericCredentialType",
+                "genericAuthType": "httpHeaderAuth",
+                "sendHeaders": true,
+                "headerParameters": {
+                    "parameters": [
+                        {
+                            "name": "Idempotency-Key",
+                            "value": "={{ $json.idempotency_key ?? ('n8n-' + String($execution.id).padStart(6, '0') + '-' + String($itemIndex).padStart(3, '0')) }}"
+                        }
+                    ]
+                },
+                "sendBody": true,
+                "contentType": "multipart-form-data",
+                "bodyParameters": {
+                    "parameters": [
+                        {
+                            "parameterType": "formBinaryData",
+                            "name": "file",
+                            "inputDataFieldName": "data"
+                        }
+                    ]
+                },
+                "options": {
+                    "timeout": 280000,
+                    "response": {
+                        "response": {
+                            "fullResponse": true,
+                            "neverError": true
+                        }
+                    }
+                }
+            },
+            "id": "dbecf399946a7a16",
+            "name": "Read credit note",
+            "type": "n8n-nodes-base.httpRequest",
+            "typeVersion": 4.2,
+            "position": [
+                420,
+                0
+            ],
+            "executeOnce": false,
+            "credentials": {
+                "httpHeaderAuth": {
+                    "id": "PARSER_API_KI_PLACEHOLDER",
+                    "name": "Parser API KI+ Bearer (placeholder)"
+                }
+            },
+            "notes": "Read the credit note. POST multipart/form-data, field `file` from binary `data`. Timeout 280 seconds (the server works up to 270). `Never Error` is on, so 402, 409, 415 and 422 reach `Branch on the result` instead of stopping the run. Sends `Idempotency-Key` = `n8n-<execution id>-<item index>` and reuses it on retries, so a repeat is not billed twice. Do not add `X-Parser-Force` unless you want a new, billable read.",
+            "notesInFlow": true
+        },
+        {
+            "parameters": {
+                "jsCode": "const reviewWarnings = [\"totals_mismatch\",\"negative_total\",\"iban_checksum\",\"unreadable_amount\",\"lines_mismatch\"];\nconst threshold = 0.8;\nconst accountUrl = 'https://parser-api.micro-ki.de/account';\nconst apiBase = 'https://parser-api.micro-ki.de/api/v1/';\nconst blockedSupportCodes = new Set([\n  'unauthorized', 'account_disabled', 'insufficient_credits', 'not_found', 'method_not_allowed',\n  'rate_limited', 'maintenance', 'ai_unavailable', 'account_corrupt', 'capture_corrupt',\n  'account_busy', 'parse_in_progress', 'idempotency_key_conflict',\n  'document_too_large', 'pdf_too_many_pages', 'xml_too_large',\n  'extension_not_allowed', 'upload_missing', 'invalid_type', 'invalid_idempotency_key', 'invalid_tag',\n  'cv_xml_not_allowed', 'cv_edi_not_allowed', 'cv_swift_not_allowed', 'cv_csv_not_allowed'\n]);\nconst configErrorCodes = new Set([\n  'upload_missing', 'invalid_idempotency_key', 'invalid_tag', 'invalid_type'\n]);\nconst seen = new Set();\nconst items = $input.all().map((item, idx) => {\n  const json = item.json ?? {};\n  const status = Number(json.statusCode ?? 0);\n  const headers = json.headers ?? {};\n  let body = json.body ?? json;\n  if (typeof body === 'string') {\n    try { body = JSON.parse(body); } catch { body = { raw: body }; }\n  }\n  const warnings = Array.isArray(body.warnings) ? body.warnings : [];\n  const conf = body.confidence && typeof body.confidence.overall === 'number'\n    ? body.confidence.overall\n    : 1;\n  const human = 200 === status && (conf < threshold\n    || reviewWarnings.some((code) => warnings.includes(code)));\n  let reviewReason = null;\n  if (200 === status && human) {\n    reviewReason = reviewWarnings.find((code) => warnings.includes(code)) || (conf < threshold ? 'low_confidence' : null);\n  }\n  const errorCode = body.error?.code ?? null;\n  const detected = body.error?.detected_type ?? null;\n  const forwardToEndpoint = detected ? (apiBase + String(detected).replace(/_/g, '-')) : null;\n  const creditsNeeded = 402 === status ? (body.error?.needed ?? null) : null;\n  const creditsAvailable = 402 === status ? (body.error?.available ?? null) : null;\n  const topupUrl = 402 === status ? accountUrl : null;\n  const rawRetry = headers['retry-after'] ?? headers['Retry-After'] ?? body.error?.retry_after ?? null;\n  const parsedRetry = Number(rawRetry);\n  const retryAfter = Number.isFinite(parsedRetry) && parsedRetry > 0 ? Math.min(Math.max(parsedRetry, 1), 120) : (rawRetry ? 5 : 2);\n  const attempt = Number(json.attempt ?? 0) + 1;\n  const idempotencyKey = json.idempotency_key\n    || ('n8n-' + String($execution.id).padStart(6, '0') + '-' + String(idx).padStart(3, '0'));\n\n  const isRetryable = (\n    (409 === status && errorCode !== 'idempotency_key_conflict')\n    || 429 === status\n    || (status >= 500 && status <= 599 && errorCode !== 'account_corrupt' && errorCode !== 'capture_corrupt')\n  );\n\n  let outcome = 'other';\n  if (200 === status) {\n    outcome = human ? 'human' : 'ok';\n  } else if (isRetryable && attempt <= 3) {\n    outcome = 'wait';\n  } else if (402 === status) {\n    outcome = 'credits';\n  } else if ((422 === status || 415 === status || 413 === status) && (!errorCode || !configErrorCodes.has(errorCode))) {\n    outcome = 'unusable';\n  }\n\n  let solution = null;\n  if ('human' === outcome) {\n    solution = 'Have a person check $json.review_reason (' + (reviewReason ?? 'uncertain') + ') and $json.warnings before booking or paying.';\n  } else if ('credits' === outcome) {\n    solution = 'Balance too low (0 credits billed): aggregate one alert, top up at ' + accountUrl + ', then resend the same files.';\n  } else if ('unusable' === outcome) {\n    if (forwardToEndpoint) {\n      solution = 'Wrong endpoint: forward binary data to ' + forwardToEndpoint + ' (0 credits spent).';\n    } else if (413 === status) {\n      solution = 'Limit exceeded (' + (errorCode ?? '413') + '): split the PDF or reduce the file size (0 credits spent).';\n    } else if ('extension_not_allowed' === errorCode) {\n      solution = 'Unsupported file extension: skip non-document attachments such as .zip or .ics (0 credits spent).';\n    } else {\n      solution = 'Unusable or incomplete document (' + (errorCode ?? status) + ', 0 credits spent): quarantine the file, or enable Report to Parser Support.';\n    }\n  } else if ('wait' === outcome) {\n    solution = 'Temporary busy/rate-limit response: the Wait node retries automatically after ' + retryAfter + ' s with the same Idempotency-Key.';\n  } else if ('other' === outcome) {\n    if (401 === status) {\n      solution = 'Authentication failed (' + (errorCode ?? 'unauthorized') + '): set Header Auth Name = Authorization and Value = Bearer pak_live_... (with a space after Bearer).';\n    } else if ('idempotency_key_conflict' === errorCode) {\n      solution = 'Duplicate Idempotency-Key used for two different files: keep a unique key per file.';\n    } else if ('upload_missing' === errorCode) {\n      solution = 'No file arrived in multipart field file: pass each attachment in binary field data and keep Execute Once off.';\n    } else if (status >= 500) {\n      solution = 'Persistent server error after ' + attempt + ' attempts (' + (errorCode ?? status) + ', request_id ' + (body.request_id ?? 'n/a') + '): enable Report to Parser Support or contact support with request_id.';\n    } else {\n      solution = 'Configuration error (' + status + ' ' + (errorCode ?? 'error') + '): check headers and URL.';\n    }\n  }\n\n  const pattern = outcome + '|' + (errorCode ?? (reviewReason ?? warnings.join(',')));\n  const firstOfPattern = !seen.has(pattern);\n  seen.add(pattern);\n\n  let supportSample = firstOfPattern\n    && !detected\n    && (!errorCode || !blockedSupportCodes.has(errorCode))\n    && (\n      human\n      || ('unusable' === outcome && (422 === status || 415 === status))\n      || (500 === status && attempt > 3)\n    );\n\n  let binary = item.binary;\n  if (!binary || !binary.data) {\n    // On a retry the item index refers to the retried subset, not the original batch.\n    // The Wait node emits exactly those items, so read the file from there.\n    const sources = attempt > 1\n      ? ['Wait briefly, then try again']\n      : ['Upload a file', 'Gmail', 'Google Drive', 'Microsoft Outlook', 'Microsoft OneDrive', 'Dropbox', 'Nextcloud', 'Webhook', 'HTTP Request', 'Read/Write Files from Disk'];\n    for (const name of sources) {\n      try {\n        if ($(name).isExecuted) {\n          const sourceItems = $(name, true).all();\n          if (sourceItems[idx]?.binary?.data) {\n            binary = sourceItems[idx].binary;\n            break;\n          }\n        }\n      } catch (e) {}\n    }\n  }\n  // Without the file the support call would fail, so skip the sample instead.\n  if (!binary || !binary.data) {\n    supportSample = false;\n  }\n  const keepBinary = ('wait' === outcome || supportSample) && !!binary;\n\n  const result = {\n    json: {\n      statusCode: status,\n      outcome,\n      review_reason: reviewReason,\n      confidence: conf,\n      warnings,\n      retry_after: 'wait' === outcome ? retryAfter : null,\n      attempt,\n      idempotency_key: idempotencyKey,\n      request_id: body.request_id ?? null,\n      error_code: errorCode,\n      error_message: body.error?.message ?? null,\n      credits_needed: creditsNeeded,\n      credits_available: creditsAvailable,\n      topup_url: topupUrl,\n      detected_type: detected,\n      forward_to_endpoint: forwardToEndpoint,\n      solution,\n      support_sample: supportSample,\n      schema: body.schema ?? null,\n      body,\n    },\n    pairedItem: { item: idx },\n  };\n  if (keepBinary) {\n    result.binary = binary;\n  }\n  return result;\n});\nreturn items;"
+            },
+            "id": "35091fa52a311a11",
+            "name": "Shape the response",
+            "type": "n8n-nodes-base.code",
+            "typeVersion": 2,
+            "position": [
+                700,
+                0
+            ],
+            "executeOnce": false,
+            "notes": "Turns the API answer into one `outcome` per file (`ok`, `human`, `credits`, `unusable`, `wait` or `other`) with `$json.body` holding the full parsed JSON. Sets `review_reason`, `confidence`, `warnings`, `credits_needed`, `credits_available`, `detected_type`, `forward_to_endpoint`, `solution`, `retry_after`, `attempt` and `idempotency_key`. Retries busy, rate-limited and transient 5xx answers up to 3 times; never retries `idempotency_key_conflict`, `account_corrupt` or `capture_corrupt`. Keeps the binary file only when needed for a retry or a support sample (`support_sample`).",
+            "notesInFlow": true
+        },
+        {
+            "parameters": {
+                "mode": "rules",
+                "rules": {
+                    "values": [
+                        {
+                            "conditions": {
+                                "options": {
+                                    "caseSensitive": true,
+                                    "leftValue": "",
+                                    "typeValidation": "strict"
+                                },
+                                "conditions": [
+                                    {
+                                        "leftValue": "={{ $json.outcome }}",
+                                        "rightValue": "ok",
+                                        "operator": {
+                                            "type": "string",
+                                            "operation": "equals"
+                                        }
+                                    }
+                                ],
+                                "combinator": "and"
+                            },
+                            "renameOutput": true,
+                            "outputKey": "ok"
+                        },
+                        {
+                            "conditions": {
+                                "options": {
+                                    "caseSensitive": true,
+                                    "leftValue": "",
+                                    "typeValidation": "strict"
+                                },
+                                "conditions": [
+                                    {
+                                        "leftValue": "={{ $json.outcome }}",
+                                        "rightValue": "human",
+                                        "operator": {
+                                            "type": "string",
+                                            "operation": "equals"
+                                        }
+                                    }
+                                ],
+                                "combinator": "and"
+                            },
+                            "renameOutput": true,
+                            "outputKey": "human"
+                        },
+                        {
+                            "conditions": {
+                                "options": {
+                                    "caseSensitive": true,
+                                    "leftValue": "",
+                                    "typeValidation": "strict"
+                                },
+                                "conditions": [
+                                    {
+                                        "leftValue": "={{ $json.outcome }}",
+                                        "rightValue": "credits",
+                                        "operator": {
+                                            "type": "string",
+                                            "operation": "equals"
+                                        }
+                                    }
+                                ],
+                                "combinator": "and"
+                            },
+                            "renameOutput": true,
+                            "outputKey": "credits"
+                        },
+                        {
+                            "conditions": {
+                                "options": {
+                                    "caseSensitive": true,
+                                    "leftValue": "",
+                                    "typeValidation": "strict"
+                                },
+                                "conditions": [
+                                    {
+                                        "leftValue": "={{ $json.outcome }}",
+                                        "rightValue": "unusable",
+                                        "operator": {
+                                            "type": "string",
+                                            "operation": "equals"
+                                        }
+                                    }
+                                ],
+                                "combinator": "and"
+                            },
+                            "renameOutput": true,
+                            "outputKey": "unusable"
+                        },
+                        {
+                            "conditions": {
+                                "options": {
+                                    "caseSensitive": true,
+                                    "leftValue": "",
+                                    "typeValidation": "strict"
+                                },
+                                "conditions": [
+                                    {
+                                        "leftValue": "={{ $json.outcome }}",
+                                        "rightValue": "wait",
+                                        "operator": {
+                                            "type": "string",
+                                            "operation": "equals"
+                                        }
+                                    }
+                                ],
+                                "combinator": "and"
+                            },
+                            "renameOutput": true,
+                            "outputKey": "wait"
+                        }
+                    ]
+                },
+                "options": {
+                    "fallbackOutput": "extra",
+                    "renameFallbackOutput": "other"
+                }
+            },
+            "id": "f7eb63da49e3a846",
+            "name": "Branch on the result",
+            "type": "n8n-nodes-base.switch",
+            "typeVersion": 3.2,
+            "position": [
+                900,
+                0
+            ],
+            "executeOnce": false,
+            "notes": "Six outputs, one per `outcome`: `ok`, `human`, `credits`, `unusable`, `wait` and `other` (fallback). Each file lands in exactly one of them, so do not merge the branches before you aggregate the results. `other` also catches a 5xx that survived three retries.",
+            "notesInFlow": true
+        },
+        {
+            "parameters": [],
+            "id": "e59f9bbcb358decb",
+            "name": "Continue to your target (placeholder)",
+            "type": "n8n-nodes-base.noOp",
+            "typeVersion": 1,
+            "position": [
+                1100,
+                0
+            ],
+            "executeOnce": false,
+            "notes": "A confident result: HTTP 200, confidence from 0.8, no review warning. All parsed fields of `creditnote.v1` sit in `$json.body`. Replace this placeholder with your ERP, accounting or sheet — or attach your target node right after it. Map for example `$json.body.credit_note.number`, `$json.body.credit_note.preceding_number`, `$json.body.totals.gross` and `body.lines`. Amounts stay positive as printed; a negative total means `warnings` contains `negative_total`.",
+            "notesInFlow": true
+        },
+        {
+            "parameters": [],
+            "id": "ec2897136eb4b9a7",
+            "name": "Review manually",
+            "type": "n8n-nodes-base.noOp",
+            "typeVersion": 1,
+            "position": [
+                1100,
+                160
+            ],
+            "executeOnce": false,
+            "notes": "The read succeeded, but the result is uncertain: confidence below 0.8, or a totals_mismatch / negative_total / iban_checksum / unreadable_amount / lines_mismatch warning. `$json.review_reason` names the first reason (`low_confidence` when only the confidence is low), `$json.warnings` lists every code, and `$json.body` contains all extracted fields of `creditnote.v1`. Have a person check the document before booking or paying it.",
+            "notesInFlow": true
+        },
+        {
+            "parameters": [],
+            "id": "0504b19cd8e4046e",
+            "name": "Top up credits (one message)",
+            "type": "n8n-nodes-base.noOp",
+            "typeVersion": 1,
+            "position": [
+                1100,
+                320
+            ],
+            "executeOnce": false,
+            "notes": "Balance too low (HTTP 402, `error_code` `insufficient_credits`). No AI ran and nothing was billed; `$json.credits_needed`, `$json.credits_available` and `$json.topup_url` are ready on the item. Aggregate into one combined message for the whole run, top up in your account, then send the same files again.",
+            "notesInFlow": true
+        },
+        {
+            "parameters": [],
+            "id": "bdd77d55539f7ce1",
+            "name": "Check the file",
+            "type": "n8n-nodes-base.noOp",
+            "typeVersion": 1,
+            "position": [
+                1100,
+                480
+            ],
+            "executeOnce": false,
+            "notes": "The file is unusable, oversized, in an unsupported format, or belongs to another endpoint (HTTP 422, 415 or 413). 0 credits were spent. Check `$json.detected_type` and `$json.forward_to_endpoint`: when another document type was recognised (for example `credit_note`), forward binary `data` to `$json.forward_to_endpoint` instead of rejecting it; otherwise follow `$json.solution`. Nothing here belongs in your target system.",
+            "notesInFlow": true
+        },
+        {
+            "parameters": {
+                "resume": "timeInterval",
+                "amount": "={{ $json.retry_after ?? 2 }}",
+                "unit": "seconds"
+            },
+            "id": "d30a722bff69e49f",
+            "name": "Wait briefly, then try again",
+            "type": "n8n-nodes-base.wait",
+            "typeVersion": 1.1,
+            "position": [
+                1100,
+                640
+            ],
+            "executeOnce": false,
+            "notes": "Real Wait node: pauses `retry_after` seconds (from the `Retry-After` header, 1-120 s, default 2) and sends the same file back to \"Read credit note\" with the same `Idempotency-Key` and the same binary `data`. Handles `409 parse_in_progress`, `409 account_busy`, `429 rate_limited` and transient `5xx` (`schema_mismatch`, `ai_unavailable`, `maintenance`). Runs at most 3 times (`attempt`); after that the file leaves through `Other response`. Nothing to configure, nothing to do.",
+            "notesInFlow": true
+        },
+        {
+            "parameters": [],
+            "id": "befe34aa7133d983",
+            "name": "Other response",
+            "type": "n8n-nodes-base.noOp",
+            "typeVersion": 1,
+            "position": [
+                1100,
+                800
+            ],
+            "executeOnce": false,
+            "notes": "Everything else: wrong or missing key (401), `409 idempotency_key_conflict` (same key for two different files), `415 upload_missing` (empty `file` field), `422 invalid_idempotency_key` / `invalid_tag` / `invalid_type`, `500 account_corrupt` / `capture_corrupt`, or a 5xx that survived three retries. Read `$json.solution` for the exact fix, and include `request_id` when you contact support. Persistent `500` parse errors also pass to the optional Support guard.",
+            "notesInFlow": true
+        },
+        {
+            "parameters": {
+                "conditions": {
+                    "options": {
+                        "caseSensitive": true,
+                        "leftValue": "",
+                        "typeValidation": "strict"
+                    },
+                    "conditions": [
+                        {
+                            "leftValue": "={{ $json.support_sample }}",
+                            "rightValue": true,
+                            "operator": {
+                                "type": "boolean",
+                                "operation": "true",
+                                "singleValue": true
+                            }
+                        }
+                    ],
+                    "combinator": "and"
+                },
+                "options": []
+            },
+            "id": "18298940dfb90f63",
+            "name": "Only one sample per pattern",
+            "type": "n8n-nodes-base.if",
+            "typeVersion": 2.2,
+            "position": [
+                1300,
+                160
+            ],
+            "executeOnce": false,
+            "notes": "Passes only the first file of each outcome and error pattern (`$json.support_sample === true`), so a batch of 100 broken invoices uploads one file, not 100. The second output is intentionally left empty: those items are dropped here.",
+            "notesInFlow": true
+        },
+        {
+            "parameters": {
+                "method": "POST",
+                "url": "https://parser-api.micro-ki.de/api/v1/support",
+                "authentication": "genericCredentialType",
+                "genericAuthType": "httpHeaderAuth",
+                "sendHeaders": true,
+                "headerParameters": {
+                    "parameters": [
+                        {
+                            "name": "Idempotency-Key",
+                            "value": "={{ 'n8n-sup-' + String($execution.id).padStart(6, '0') + '-' + String($itemIndex).padStart(3, '0') }}"
+                        }
+                    ]
+                },
+                "sendBody": true,
+                "contentType": "multipart-form-data",
+                "bodyParameters": {
+                    "parameters": [
+                        {
+                            "parameterType": "formBinaryData",
+                            "name": "file",
+                            "inputDataFieldName": "data"
+                        },
+                        {
+                            "parameterType": "formData",
+                            "name": "type",
+                            "value": "credit_note"
+                        },
+                        {
+                            "parameterType": "formData",
+                            "name": "parent_request_id",
+                            "value": "={{ $json.request_id ?? '' }}"
+                        },
+                        {
+                            "parameterType": "formData",
+                            "name": "status",
+                            "value": "={{ String($json.statusCode ?? '') }}"
+                        },
+                        {
+                            "parameterType": "formData",
+                            "name": "error_code",
+                            "value": "={{ $json.error_code ?? '' }}"
+                        },
+                        {
+                            "parameterType": "formData",
+                            "name": "previous_response",
+                            "value": "={{ JSON.stringify($json.body ?? {}) }}"
+                        },
+                        {
+                            "parameterType": "formData",
+                            "name": "anonymize",
+                            "value": "1"
+                        }
+                    ]
+                },
+                "options": {
+                    "timeout": 280000,
+                    "response": {
+                        "response": {
+                            "fullResponse": true,
+                            "neverError": true
+                        }
+                    }
+                }
+            },
+            "id": "d78c1cd25b7993f1",
+            "name": "Report to Parser Support (optional)",
+            "type": "n8n-nodes-base.httpRequest",
+            "typeVersion": 4.2,
+            "position": [
+                1520,
+                160
+            ],
+            "executeOnce": false,
+            "credentials": {
+                "httpHeaderAuth": {
+                    "id": "PARSER_API_KI_PLACEHOLDER",
+                    "name": "Parser API KI+ Bearer (placeholder)"
+                }
+            },
+            "notes": "Disabled by default. Enable it to open one support ticket for a rejected or uncertain credit note. Sends the file (`data`), `type`, `parent_request_id`, `status`, `error_code`, the previous response and `anonymize=1` to `POST /api/v1/support`. Costs 1 credit per new ticket; duplicates and the same pattern cost 0. `anonymize=1` keeps only the anonymized replica; `0` keeps the encrypted original for 14 days. Wrong endpoints (`detected_type`), account and size errors are rejected by the API for 0 credits.",
+            "notesInFlow": true,
+            "disabled": true
+        },
+        {
+            "parameters": {
+                "content": "## Ask for the price first (quote): only when you need it\n\nThis template sends every file straight to the parse call. If the balance is too low, the API returns 402 at once, no AI runs, and nothing is billed.\n\nCall the quote (`POST /api/v1/quote` with `type` = `credit_note`) only when you want to split files or wait for someone to approve them before parsing. That is an extra upload per file.",
+                "width": 380,
+                "height": 280
+            },
+            "id": "69e561bc4e2a1367",
+            "name": "Quote first (optional)",
+            "type": "n8n-nodes-base.stickyNote",
+            "typeVersion": 1,
+            "position": [
+                0,
+                820
+            ]
+        },
+        {
+            "parameters": {
+                "content": "## One message instead of ten\n\nBefore you notify chat or email, combine the results (Aggregate or Code), for example \"8 ok, 1 too few credits, 1 unusable file\". Each file lands in exactly one branch, so do not join the branches with a Merge node that waits for every branch. Useful fields for the summary: `$json.outcome`, `$json.review_reason`, `$json.error_code` and `$json.detected_type`.\\n\\nAn error workflow is only for outages or timeouts on our side; include the `request_id` there. It is not meant for unusable files (422).",
+                "width": 380,
+                "height": 280
+            },
+            "id": "becf413eef865ae8",
+            "name": "Bundle afterwards",
+            "type": "n8n-nodes-base.stickyNote",
+            "typeVersion": 1,
+            "position": [
+                1100,
+                960
+            ]
+        },
+        {
+            "parameters": {
+                "content": "## Send one sample to support\n\nThe node **Report to Parser Support (optional)** is part of this template but **disabled**. It sends one rejected or uncertain file to `POST /api/v1/support` and opens a ticket in our admin. Enable it only when you want that. It costs 1 credit per new ticket; duplicates and the same error pattern cost 0 credits.\n\n**One sample per pattern.** The guard node passes only the first file of each outcome and error pattern in a run. A batch of 100 broken invoices therefore uploads one file, not 100.\n\n**Privacy.** `anonymize=1` is preset: the original is deleted and only an anonymized replica is stored. Set it to `0` only when the layout itself must be inspected; then the encrypted original is kept for at most 14 days.\n\nWrong endpoint (`detected_type`) and account or limit errors are rejected by the API for 0 credits, so a misrouted workflow cannot flood the inbox.",
+                "width": 380,
+                "height": 280
+            },
+            "id": "1a6d08d0ffae1ceb",
+            "name": "Support (optional)",
+            "type": "n8n-nodes-base.stickyNote",
+            "typeVersion": 1,
+            "position": [
+                1300,
+                380
+            ]
+        }
+    ],
+    "connections": {
+        "Upload a file": {
+            "main": [
+                [
+                    {
+                        "node": "Read credit note",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Wait briefly, then try again": {
+            "main": [
+                [
+                    {
+                        "node": "Read credit note",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Read credit note": {
+            "main": [
+                [
+                    {
+                        "node": "Shape the response",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Shape the response": {
+            "main": [
+                [
+                    {
+                        "node": "Branch on the result",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Branch on the result": {
+            "main": [
+                [
+                    {
+                        "node": "Continue to your target (placeholder)",
+                        "type": "main",
+                        "index": 0
+                    }
+                ],
+                [
+                    {
+                        "node": "Review manually",
+                        "type": "main",
+                        "index": 0
+                    }
+                ],
+                [
+                    {
+                        "node": "Top up credits (one message)",
+                        "type": "main",
+                        "index": 0
+                    }
+                ],
+                [
+                    {
+                        "node": "Check the file",
+                        "type": "main",
+                        "index": 0
+                    }
+                ],
+                [
+                    {
+                        "node": "Wait briefly, then try again",
+                        "type": "main",
+                        "index": 0
+                    }
+                ],
+                [
+                    {
+                        "node": "Other response",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Review manually": {
+            "main": [
+                [
+                    {
+                        "node": "Only one sample per pattern",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Check the file": {
+            "main": [
+                [
+                    {
+                        "node": "Only one sample per pattern",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Other response": {
+            "main": [
+                [
+                    {
+                        "node": "Only one sample per pattern",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Only one sample per pattern": {
+            "main": [
+                [
+                    {
+                        "node": "Report to Parser Support (optional)",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        }
+    },
+    "settings": {
+        "executionOrder": "v1",
+        "callerPolicy": "workflowsFromSameOwner"
+    },
+    "meta": {
+        "templateCredsSetupCompleted": false,
+        "instanceId": "parser-api-ki-placeholder"
+    },
+    "pinData": {},
+    "tags": []
+}
