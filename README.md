@@ -15,9 +15,9 @@
   <a href="https://www.npmjs.com/package/n8n-nodes-parser-api-ki"><img src="https://img.shields.io/npm/dm/n8n-nodes-parser-api-ki.svg?style=flat-square" alt="npm downloads"></a>
   <a href="https://docs.n8n.io/integrations/community-nodes/"><img src="https://img.shields.io/badge/n8n-Community%20Node-EA4B71?style=flat-square&logo=n8n" alt="n8n Community Node"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square" alt="License: MIT"></a>
-  <a href="https://parser-api.micro-ki.de/doku"><img src="https://img.shields.io/badge/Docs-English%20%26%20German-00e8ff.svg?style=flat-square" alt="Documentation"></a>
-  <img src="https://img.shields.io/badge/AI%20Inference-EU%20Hosted%20(GDPR)-00ff41.svg?style=flat-square" alt="EU Hosted">
-  <img src="https://img.shields.io/badge/Schemas-invoice%20%7C%20creditnote%20%7C%20deliverynote%20%7C%20purchaseorder%20%7C%20bankstatement%20%7C%20cv-lightgrey.svg?style=flat-square" alt="Schemas">
+  <a href="https://parser-api.micro-ki.de/doku"><img src="https://img.shields.io/badge/Docs-English%20%26%20German-007a8a.svg?style=flat-square" alt="Documentation"></a>
+  <img src="https://img.shields.io/badge/AI%20Inference-EU%20Hosted%20(GDPR)-0b7a2f.svg?style=flat-square" alt="EU Hosted">
+  <img src="https://img.shields.io/badge/Schemas-invoice%20%7C%20creditnote%20%7C%20deliverynote%20%7C%20purchaseorder%20%7C%20bankstatement%20%7C%20cv-3d4a56.svg?style=flat-square" alt="Schemas">
 </p>
 
 ---
@@ -290,6 +290,7 @@ The node configures a **280-second HTTP timeout**, perfectly matching the 270-se
   - Bank Statement (`bankstatement.v1`): [PDF](https://parser-api.micro-ki.de/doku/kontoauszug.en.pdf) · [Markdown](https://parser-api.micro-ki.de/doku/kontoauszug.en.md)
   - CV (`cv.v1`): [PDF](https://parser-api.micro-ki.de/doku/lebenslauf.en.pdf) · [Markdown](https://parser-api.micro-ki.de/doku/lebenslauf.en.md)
 - **Platform Reference:**
+  - [Micro-KI+ Platform & Product Overview](https://micro-ki.de)
   - [Parser API KI+ Web Documentation](https://parser-api.micro-ki.de/doku)
 
 ---
